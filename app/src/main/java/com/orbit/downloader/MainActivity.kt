@@ -38,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvStatus: TextView
     private lateinit var progressBar: ProgressBar
     private var isDownloading = false
+    private var isUpdating = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,6 +53,7 @@ class MainActivity : AppCompatActivity() {
         progressBar = findViewById(R.id.progressBar)
 
         checkStoragePermission()
+        updateEngine()
 
         btnPaste.setOnClickListener {
             pasteFromClipboard()
@@ -59,6 +61,10 @@ class MainActivity : AppCompatActivity() {
 
         btnDownload.setOnClickListener {
             if (isDownloading) return@setOnClickListener
+            if (isUpdating) {
+                Toast.makeText(this, "Engine update ho raha hai, 2 second ruko...", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
 
             var url = etUrl.text.toString().trim()
             if (url.isEmpty()) {
@@ -72,6 +78,28 @@ class MainActivity : AppCompatActivity() {
             }
 
             startDownload(url)
+        }
+    }
+
+    private fun updateEngine() {
+        isUpdating = true
+        tvStatus.text = "UPDATING ENGINE..."
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                YoutubeDL.getInstance().updateYoutubeDL(
+                    applicationContext,
+                    YoutubeDL.UpdateChannel.NIGHTLY
+                )
+            } catch (_: Exception) {
+                // Ignore if offline or already up to date
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isUpdating = false
+                    if (!isDownloading) {
+                        tvStatus.text = "TAP TO DOWNLOAD"
+                    }
+                }
+            }
         }
     }
 
@@ -114,7 +142,6 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
-                // Scan folder so video appears in Gallery immediately
                 downloadDir.listFiles()?.maxByOrNull { it.lastModified() }?.let { latestFile ->
                     MediaScannerConnection.scanFile(
                         applicationContext,
